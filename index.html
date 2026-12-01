@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AIGC視覺設計教室" />
+  <meta name="description" content="國立楊梅高中【AIGC視覺設計課程】3D 互動智慧教室學習平台，整合九週 18 單元簡報、教學影片、專業教材與沉浸式高中教室場景。" />
+
+  <title>AIGC 視覺設計課程｜3D 互動智慧高中教室</title>
+
+  <link rel="icon" type="image/png" href="./assets/icons/favicon.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./css/style.css" />
+
+  <!-- 本地 ES Module 映射表，離線與校園內網皆可穩定執行 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three.module.min.js",
+        "three/addons/controls/OrbitControls.js": "./js/vendor/OrbitControls.js"
+      }
+    }
+  </script>
+  <!-- 本地 Tone.js 互動音訊引擎 -->
+  <script src="./js/vendor/Tone.js" defer></script>
+</head>
+<body>
+  <!-- 啟動載入畫面 -->
+  <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="loading-logos">
+        <img src="./ymhs校徽.png" alt="國立楊梅高中校徽" class="brand-emblem-lg" />
+        <span class="brand-cross">×</span>
+        <img src="./課程Logo.png" alt="AIGC 視覺設計課程 Logo" class="brand-logo-lg" />
+      </div>
+      <h1 class="loading-title">AIGC 視覺設計課程</h1>
+      <p class="loading-subtitle">國立楊梅高級中等學校｜3D 擬真互動智慧教室</p>
+      <div class="loading-bar-track">
+        <div id="loading-bar-fill" class="loading-bar-fill"></div>
+      </div>
+      <p id="loading-status" class="loading-status">正在建構 3D 高中教室幾何模型與燈光場景…</p>
+      <button id="enter-classroom-btn" class="primary-enter-btn" type="button" hidden>
+        🚀 進入教室開始上課（啟用 3D 與音效）
+      </button>
+    </div>
+  </div>
+
+  <!-- Three.js 3D 場景容器 -->
+  <div id="canvas-container" class="canvas-container" aria-label="3D 高中教室互動場景"></div>
+
+  <!-- 3D 物件滑鼠懸停提示膠囊 -->
+  <div id="hover-tooltip" class="hover-tooltip" hidden>
+    <div id="tooltip-title" class="tooltip-title"></div>
+    <div id="tooltip-hint" class="tooltip-hint"></div>
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="top-navbar">
+    <div class="brand-group" id="brand-home-trigger" title="點擊回到全景視角">
+      <img src="./ymhs校徽.png" alt="梅高校徽" class="nav-emblem" />
+      <img src="./課程Logo.png" alt="AIGC 課程 Logo" class="nav-course-logo" />
+      <div class="brand-titles">
+        <span class="school-tag">國立楊梅高中｜教學互動平台</span>
+        <strong class="course-main-title">AIGC 視覺設計課程</strong>
+      </div>
+    </div>
+
+    <div class="unit-selector-wrap">
+      <label for="unit-select" class="sr-only">選擇課程單元</label>
+      <select id="unit-select" class="unit-select" aria-label="選擇課程單元"></select>
+      <span id="progress-badge" class="progress-badge" title="已探索單元進度">進度 1/18</span>
+    </div>
+
+    <div class="nav-actions">
+      <button id="btn-open-syllabus" class="nav-btn" type="button" title="檢視九週課程表 PDF">
+        <span>📅</span><span class="btn-label">課程表</span>
+      </button>
+      <button id="btn-open-textbook" class="nav-btn" type="button" title="開啟本單元對應教材 PDF">
+        <span>📖</span><span class="btn-label">課程教材</span>
+      </button>
+      <button id="btn-install-pwa" class="nav-btn install-btn" type="button" hidden title="安裝為桌面或手機應用程式">
+        <span>📲</span><span class="btn-label">安裝 App</span>
+      </button>
+      <button id="btn-toggle-audio" class="nav-icon-btn" type="button" title="切換教室音效開關" aria-label="切換教室音效開關">
+        🔊
+      </button>
+      <button id="btn-open-help" class="nav-icon-btn" type="button" title="操作說明與視角教學" aria-label="操作說明">
+        ❓
+      </button>
+      <button id="btn-toggle-panel" class="nav-btn accent-btn" type="button" title="展開或收合課程主控台">
+        <span>🎛️</span><span class="btn-label" id="panel-toggle-text">教學面板</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 人物與設備互動浮動對話卡 -->
+  <section id="character-dialog" class="character-dialog" hidden aria-live="polite">
+    <div class="dialog-header">
+      <div class="dialog-speaker-wrap">
+        <span id="dialog-avatar" class="dialog-avatar">👩‍🏫</span>
+        <div>
+          <strong id="dialog-name" class="dialog-name">林老師</strong>
+          <span id="dialog-role" class="dialog-role">視覺設計專任教師</span>
+        </div>
+      </div>
+      <button id="dialog-close" class="icon-close-btn" type="button" aria-label="關閉對話">✕</button>
+    </div>
+    <p id="dialog-message" class="dialog-message"></p>
+    <div id="dialog-extra" class="dialog-extra" hidden></div>
+    <div id="dialog-actions" class="dialog-actions"></div>
+  </section>
+
+  <!-- 輕量提示 Toast -->
+  <div id="toast-banner" class="toast-banner" hidden role="status" aria-live="polite"></div>
+
+  <!-- 底部視角與教室環境快捷控制列 -->
+  <nav class="bottom-dock" aria-label="鏡頭視角與教室設備控制">
+    <div class="dock-row camera-dock">
+      <button class="dock-chip active" data-cam="panorama" type="button" title="回到教室全景視角">
+        🏠 回到全景
+      </button>
+      <button class="dock-chip" data-cam="smartboard" type="button" title="聚焦前方 86 吋大觸屏">
+        🖥️ 大觸屏特寫
+      </button>
+      <button class="dock-chip" data-cam="podium" type="button" title="聚焦電子講桌與林老師">
+        🎙️ 電子講桌
+      </button>
+      <button class="dock-chip" data-cam="student" type="button" title="模擬高中生座位上課視角">
+        🪑 學生視角
+      </button>
+      <button class="dock-chip" data-cam="backwall" type="button" title="觀看後方九週課表佈告欄與 3D 展示台">
+        📌 作品佈告欄
+      </button>
+    </div>
+
+    <div class="dock-row env-dock">
+      <button id="env-bell" class="env-chip" type="button" title="敲響台灣高中上下課鐘聲">
+        🔔 上課鐘
+      </button>
+      <button id="env-light" class="env-chip" type="button" title="切換教室照明（一般／投影關前燈／夕陽）">
+        💡 照明：明亮
+      </button>
+      <button id="env-fan" class="env-chip active" type="button" title="切換天花板吊扇轉速">
+        🌀 吊扇：微風
+      </button>
+      <button id="env-ac" class="env-chip active" type="button" title="開關分離式冷氣機">
+        ❄️ 冷氣：25°C
+      </button>
+      <button id="env-curtain" class="env-chip" type="button" title="拉上或拉開靠窗遮光窗簾">
+        🪟 窗簾：開
+      </button>
+      <button id="env-door" class="env-chip" type="button" title="開關教室前後木門">
+        🚪 教室門：關
+      </button>
+    </div>
+  </nav>
+
+  <!-- 右側／手機底部抽屜：智慧教學互動主控台 -->
+  <aside id="teaching-panel" class="teaching-panel" aria-label="AIGC 視覺設計教學互動面板">
+    <div class="panel-drag-handle" id="panel-mobile-handle" title="點擊展開或收合面板">
+      <span class="drag-pill"></span>
+      <span class="drag-hint-text">課程簡報・影片・測驗面板</span>
+    </div>
+
+    <div class="panel-unit-banner">
+      <div class="unit-meta-top">
+        <span id="panel-week-badge" class="week-pill">第 1 週</span>
+        <span id="panel-unit-code" class="unit-code-pill">單元 1-1</span>
+      </div>
+      <h2 id="panel-unit-title" class="panel-unit-title">AIGC 在視覺設計中的角色與核心價值</h2>
+      <p id="panel-unit-focus" class="panel-unit-focus"></p>
+    </div>
+
+    <!-- 四大功能分頁 -->
+    <div class="panel-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="slides" role="tab" aria-selected="true" type="button">
+        📊 簡報 (10)
+      </button>
+      <button class="tab-btn" data-tab="video" role="tab" aria-selected="false" type="button">
+        🎬 教學影片
+      </button>
+      <button class="tab-btn" data-tab="practice" role="tab" aria-selected="false" type="button">
+        🧠 Prompt & 測驗
+      </button>
+      <button class="tab-btn" data-tab="syllabus" role="tab" aria-selected="false" type="button">
+        📓 課表與筆記
+      </button>
+    </div>
+
+    <!-- 分頁 1：單元 10 張投影片與教材同步導讀 -->
+    <div id="tab-slides" class="tab-pane active" role="tabpanel">
+      <div class="slide-viewer-card">
+        <div class="slide-preview-box">
+          <img id="panel-slide-img" src="./Images/1-1(1).png" alt="目前單元投影片預覽" />
+          <button id="btn-zoom-slide" class="slide-zoom-btn" type="button" title="全螢幕高畫質放大檢視投影片">
+            🔍 放大投影片
+          </button>
+        </div>
+        <div class="slide-controls-bar">
+          <button id="btn-prev-slide" class="ctrl-btn" type="button">◀ 上一頁</button>
+          <span id="slide-counter" class="slide-counter">01 / 10</span>
+          <button id="btn-next-slide" class="ctrl-btn" type="button">下一頁 ▶</button>
+        </div>
+        <!-- 1~10 頁快速數字圓鈕 -->
+        <div id="slide-dots" class="slide-dots" aria-label="快速跳頁"></div>
+      </div>
+
+      <div class="textbook-sync-card">
+        <div class="sync-header">
+          <span id="sub-id-badge" class="sub-id-badge">小節 1-1-1</span>
+          <button id="btn-jump-pdf-page" class="link-pill-btn" type="button">
+            📖 閱讀教材 P.2
+          </button>
+        </div>
+        <h3 id="sub-title" class="sub-title"></h3>
+        <div id="sub-question" class="sub-question"></div>
+        <p id="sub-summary" class="sub-summary"></p>
+        <ul id="sub-steps" class="sub-steps"></ul>
+      </div>
+    </div>
+
+    <!-- 分頁 2：單元 MP4 教學影片（同步投放至 3D 大觸屏！） -->
+    <div id="tab-video" class="tab-pane" role="tabpanel" hidden>
+      <div class="video-card">
+        <div class="video-badge-row">
+          <span class="live-dot"></span>
+          <span>播放時畫面將即時同步投影至教室 86 吋大觸屏！</span>
+        </div>
+        <video
+          id="unit-video-player"
+          class="unit-video-player"
+          controls
+          playsinline
+          preload="metadata"
+        ></video>
+        <div class="video-quick-actions">
+          <button id="btn-cinema-mode" class="ctrl-btn primary-ctrl" type="button">
+            🎬 一鍵開啟教室投影情境（拉窗簾＋微光＋看大屏）
+          </button>
+          <button id="btn-back-to-slides-board" class="ctrl-btn" type="button">
+            🖼️ 大觸屏切回簡報模式
+          </button>
+        </div>
+      </div>
+      <div class="info-note-box">
+        <strong>💡 課堂學習建議：</strong>
+        <p>可先點擊「教室投影情境」讓 3D 教室自動拉上遮光窗簾並調暗前排日光燈，體驗身歷其境的高中視聽課堂，亦可使用播放器右下角全螢幕鈕放大觀看細節。</p>
+      </div>
+    </div>
+
+    <!-- 分頁 3：AI 提示詞實戰範本與隨堂互動闖關測驗 -->
+    <div id="tab-practice" class="tab-pane" role="tabpanel" hidden>
+      <div class="prompt-lab-card">
+        <div class="card-head-row">
+          <strong>✨ 本單元 AI 提示詞（Prompt）實戰練習</strong>
+          <button id="btn-copy-prompt" class="mini-action-btn" type="button">📋 複製提示詞</button>
+        </div>
+        <textarea id="prompt-editor" class="prompt-editor" rows="4" aria-label="AI 提示詞練習區"></textarea>
+        <p class="helper-caption">可自行修改括號或主題關鍵詞，貼至 ChatGPT / Gemini / Midjourney 進行課堂實作。</p>
+      </div>
+
+      <div class="quiz-card">
+        <div class="card-head-row">
+          <strong>🏆 高中生隨堂觀念闖關</strong>
+          <span id="quiz-score-badge" class="score-pill">累積答對：0 題</span>
+        </div>
+        <div id="quiz-container" class="quiz-container"></div>
+      </div>
+    </div>
+
+    <!-- 分頁 4：九週課程地圖總覽與學習歷程筆記匯出 -->
+    <div id="tab-syllabus" class="tab-pane" role="tabpanel" hidden>
+      <div class="notes-card">
+        <div class="card-head-row">
+          <strong>📝 我的單元學習歷程筆記</strong>
+          <button id="btn-export-notes" class="mini-action-btn" type="button">💾 匯出 .md 檔案</button>
+        </div>
+        <textarea
+          id="student-notes"
+          class="prompt-editor"
+          rows="4"
+          placeholder="記錄本單元的設計靈感、AI 修正心得或發表重點（系統會自動儲存於本機）…"
+        ></textarea>
+      </div>
+
+      <div class="weeks-list-wrap">
+        <strong class="section-subtitle">📚 九週 18 單元課程快速導覽</strong>
+        <div id="weeks-accordion" class="weeks-accordion"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 全螢幕多功能燈箱 Modal（支援高畫質簡報檢視 / 課程表 PDF / 471 頁教材 PDF / 操作說明） -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden role="dialog" aria-modal="true">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h3 id="modal-title" class="modal-title">檢視內容</h3>
+        <div class="modal-header-actions">
+          <a id="modal-external-link" class="mini-action-btn" href="#" target="_blank" rel="noopener" hidden>
+            ↗ 新分頁開啟／下載檔案
+          </a>
+          <button id="modal-close-btn" class="icon-close-btn" type="button" aria-label="關閉視窗">✕</button>
+        </div>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

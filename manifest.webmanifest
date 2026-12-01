@@ -1,0 +1,38 @@
+{
+  "name": "國立楊梅高中｜AIGC 視覺設計 3D 互動智慧教室",
+  "short_name": "AIGC 3D教室",
+  "description": "專為高中生設計的【AIGC 視覺設計課程】3D 擬真教室互動教學平台，整合九週 18 單元簡報、教學影片、專業教材與隨堂測驗。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["education", "design", "productivity"],
+  "icons": [
+    {
+      "src": "./assets/icons/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
